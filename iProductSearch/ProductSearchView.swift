@@ -13,6 +13,8 @@ struct ProductSearchView: View {
     @State private var location = "Bengaluru, India"
     @State private var maxBudgetText = ""
 
+    @State private var activeSafariItem: SafariSheetItem?
+
     init(viewModel: ProductSearchViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
@@ -50,11 +52,15 @@ struct ProductSearchView: View {
                                     productCard(item)
                                 }
                             }
-                        } else if !viewModel.isLoading && !viewModel.summary.isEmpty {
+                        } else if !viewModel.isLoading
+                            && !viewModel.summary.isEmpty
+                        {
                             ContentUnavailableView(
                                 "No Listings Found",
                                 systemImage: "bag.badge.questionmark",
-                                description: Text("No authentic in-stock listings matched this search. Check the summary above or try a broader query.")
+                                description: Text(
+                                    "No authentic in-stock listings matched this search. Check the summary above or try a broader query."
+                                )
                             )
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 24)
@@ -65,7 +71,8 @@ struct ProductSearchView: View {
                                 Text("Sources")
                                     .font(.headline)
 
-                                ForEach(viewModel.groundingSources, id: \.self) { source in
+                                ForEach(viewModel.groundingSources, id: \.self)
+                                { source in
                                     if let url = URL(string: source) {
                                         Link(source, destination: url)
                                             .font(.caption)
@@ -80,7 +87,10 @@ struct ProductSearchView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
-                            .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                            .background(
+                                .secondary.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: 12)
+                            )
                         }
                     }
                     .padding()
@@ -88,18 +98,25 @@ struct ProductSearchView: View {
             }
             .navigationTitle("Product Search")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $activeSafariItem) { item in
+                SafariView(url: item.url)
+                    .ignoresSafeArea()
+            }
         }
     }
 
     private var searchHeaderView: some View {
         VStack(spacing: 10) {
-            TextField("Product name (e.g., Sony WH-1000XM5)", text: $productQuery)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.search)
-                .onSubmit {
-                    triggerSearch()
-                }
+            TextField(
+                "Product name (e.g., Sony WH-1000XM5)",
+                text: $productQuery
+            )
+            .textFieldStyle(.roundedBorder)
+            .textInputAutocapitalization(.words)
+            .submitLabel(.search)
+            .onSubmit {
+                triggerSearch()
+            }
 
             HStack(spacing: 10) {
                 TextField("Location", text: $location)
@@ -116,7 +133,9 @@ struct ProductSearchView: View {
                 triggerSearch()
             } label: {
                 HStack {
-                    Text(viewModel.isLoading ? "Searching..." : "Search Products")
+                    Text(
+                        viewModel.isLoading ? "Searching..." : "Search Products"
+                    )
                     if viewModel.isLoading {
                         ProgressView()
                             .tint(.white)
@@ -125,7 +144,10 @@ struct ProductSearchView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(viewModel.isLoading || productQuery.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(
+                viewModel.isLoading
+                    || productQuery.trimmingCharacters(in: .whitespaces).isEmpty
+            )
         }
     }
 
@@ -147,9 +169,11 @@ struct ProductSearchView: View {
                 .font(.subheadline)
 
             if let url = item.webURL {
-                Link("View Listing", destination: url)
-                    .font(.caption.bold())
-                    .padding(.top, 2)
+                Button("View Listing") {
+                    activeSafariItem = SafariSheetItem(url: url)
+                }
+                .font(.caption.bold())
+                .padding(.top, 2)
             }
         }
         .padding()
@@ -175,7 +199,10 @@ struct ProductSearchView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .background(
+            .secondary.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: 12)
+        )
     }
 
     private func triggerSearch() {
