@@ -1,0 +1,194 @@
+//
+//  ProductSearchView.swift
+//  iProductSearch
+//
+//  Created by Ilanchezhian Kuppusamy on 30/11/26.
+//
+
+import SwiftUI
+
+struct ProductSearchView: View {
+    @State private var viewModel: ProductSearchViewModel
+    @State private var productQuery = ""
+    @State private var location = "Bengaluru, India"
+    @State private var maxBudgetText = ""
+
+    init(viewModel: ProductSearchViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                searchHeaderView
+                    .padding()
+                    .background(.bar)
+
+                Divider()
+
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        if let errorMessage = viewModel.errorMessage {
+                            statusCard(title: "Error", tint: .red) {
+                                Text(errorMessage)
+                                    .foregroundStyle(.red)
+                            }
+                        }
+
+                        if !viewModel.summary.isEmpty {
+                            statusCard(title: "Summary", tint: .secondary) {
+                                Text(viewModel.summary)
+                            }
+                        }
+
+                        if !viewModel.results.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Results")
+                                    .font(.headline)
+
+                                ForEach(viewModel.results) { item in
+                                    productCard(item)
+                                }
+                            }
+                        } else if !viewModel.isLoading && !viewModel.summary.isEmpty {
+                            ContentUnavailableView(
+                                "No Listings Found",
+                                systemImage: "bag.badge.questionmark",
+                                description: Text("No authentic in-stock listings matched this search. Check the summary above or try a broader query.")
+                            )
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 24)
+                        }
+
+                        if !viewModel.groundingSources.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Sources")
+                                    .font(.headline)
+
+                                ForEach(viewModel.groundingSources, id: \.self) { source in
+                                    if let url = URL(string: source) {
+                                        Link(source, destination: url)
+                                            .font(.caption)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                    } else {
+                                        Text(source)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    .padding()
+                }
+            }
+            .navigationTitle("Product Search")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var searchHeaderView: some View {
+        VStack(spacing: 10) {
+            TextField("Product name (e.g., Sony WH-1000XM5)", text: $productQuery)
+                .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.words)
+                .submitLabel(.search)
+                .onSubmit {
+                    triggerSearch()
+                }
+
+            HStack(spacing: 10) {
+                TextField("Location", text: $location)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.words)
+
+                TextField("Max Budget", text: $maxBudgetText)
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.decimalPad)
+                    .frame(maxWidth: 130)
+            }
+
+            Button {
+                triggerSearch()
+            } label: {
+                HStack {
+                    Text(viewModel.isLoading ? "Searching..." : "Search Products")
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .tint(.white)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(viewModel.isLoading || productQuery.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func productCard(_ item: FilteredProduct) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                Text(item.title)
+                    .font(.headline)
+                Spacer()
+                Text(item.price)
+                    .font(.subheadline.bold())
+            }
+
+            Text("\(item.retailer) • \(item.availability)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text(item.matchReason)
+                .font(.subheadline)
+
+            if let url = item.webURL {
+                Link("View Listing", destination: url)
+                    .font(.caption.bold())
+                    .padding(.top, 2)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(.quaternary, lineWidth: 1)
+        )
+    }
+
+    private func statusCard<Content: View>(
+        title: String,
+        tint: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(tint)
+            content()
+                .font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func triggerSearch() {
+        let trimmedQuery = productQuery.trimmingCharacters(in: .whitespaces)
+        guard !viewModel.isLoading, !trimmedQuery.isEmpty else { return }
+
+        let budget = Double(maxBudgetText.trimmingCharacters(in: .whitespaces))
+        Task {
+            await viewModel.performSearch(
+                product: trimmedQuery,
+                location: location,
+                maxBudget: budget
+            )
+        }
+    }
+}
