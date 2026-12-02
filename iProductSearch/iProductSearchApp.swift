@@ -11,7 +11,7 @@ import SwiftUI
 struct iProductSearchApp: App {
 
     @State private var viewModel = ProductSearchViewModel(
-        client: ProductSearchClient(appToken: "<app_token>")
+        client: ProductSearchClient()
     )
 
     var body: some Scene {

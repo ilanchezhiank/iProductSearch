@@ -21,26 +21,27 @@ enum ProductSearchError: LocalizedError {
         case .invalidToken:
             return "Missing or empty X-App-Token."
         case .unauthorized:
-            return "Unauthorized request (401). Check that your X-App-Token matches the Worker secret."
-        case let .httpError(statusCode, message):
+            return
+                "Unauthorized request (401). Check that your X-App-Token matches the Worker secret."
+        case .httpError(let statusCode, let message):
             return "Request failed with status \(statusCode): \(message)"
-        case let .decodingFailed(error):
-            return "Failed to decode proxy response: \(error.localizedDescription)"
+        case .decodingFailed(let error):
+            return
+                "Failed to decode proxy response: \(error.localizedDescription)"
         }
     }
 }
 
 struct ProductSearchClient: Sendable {
-    static let endpointURL = URL(string: "https://product-search-proxy.productsearch.workers.dev")!
+    static let endpointURL = URL(
+        string: "https://product-search-proxy.productsearch.workers.dev"
+    )!
 
     private let session: URLSession
-    private let appToken: String
 
     init(
-        appToken: String,
         session: URLSession = .shared
     ) {
-        self.appToken = appToken.trimmingCharacters(in: .whitespacesAndNewlines)
         self.session = session
     }
 
@@ -49,14 +50,13 @@ struct ProductSearchClient: Sendable {
         location: String,
         maxBudget: Double? = nil
     ) async throws -> ProductSearchResponse {
-        guard !appToken.isEmpty else {
-            throw ProductSearchError.invalidToken
-        }
 
         var request = URLRequest(url: Self.endpointURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(appToken, forHTTPHeaderField: "X-App-Token")
+        if let token = AppConfig.appClientToken {
+            request.setValue(token, forHTTPHeaderField: "X-App-Token")
+        }
         request.timeoutInterval = 30
 
         let payload = ProductSearchRequest(
@@ -69,19 +69,29 @@ struct ProductSearchClient: Sendable {
         let (data, response) = try await session.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw ProductSearchError.httpError(statusCode: -1, message: "Invalid HTTP response.")
+            throw ProductSearchError.httpError(
+                statusCode: -1,
+                message: "Invalid HTTP response."
+            )
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
             if httpResponse.statusCode == 401 {
                 throw ProductSearchError.unauthorized
             }
-            let message = String(data: data, encoding: .utf8) ?? "Unknown server error"
-            throw ProductSearchError.httpError(statusCode: httpResponse.statusCode, message: message)
+            let message =
+                String(data: data, encoding: .utf8) ?? "Unknown server error"
+            throw ProductSearchError.httpError(
+                statusCode: httpResponse.statusCode,
+                message: message
+            )
         }
 
         do {
-            return try JSONDecoder().decode(ProductSearchResponse.self, from: data)
+            return try JSONDecoder().decode(
+                ProductSearchResponse.self,
+                from: data
+            )
         } catch {
             throw ProductSearchError.decodingFailed(error)
         }
