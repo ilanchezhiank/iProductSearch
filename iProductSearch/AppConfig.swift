@@ -10,12 +10,18 @@ import Foundation
 enum AppConfig {
     static var appClientToken: String? {
         guard
-            let token = Bundle.main.object(forInfoDictionaryKey: "AppClientToken") as? String,
-            !token.isEmpty,
-            !token.hasPrefix("$(")
+            let token = Bundle.main.object(
+                forInfoDictionaryKey: "AppClientToken"
+            ) as? String
         else {
             return nil
         }
-        return token
+
+        let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedToken.isEmpty, !trimmedToken.hasPrefix("$(") else {
+            return nil
+        }
+
+        return trimmedToken
     }
 }
